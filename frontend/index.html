@@ -1,0 +1,293 @@
+<!DOCTYPE html><html lang="en"><head><meta name="x-poe-datastore-behavior" content="local_only"><meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://code.jquery.com https://unpkg.com https://d3js.org https://threejs.org https://cdn.plot.ly https://stackpath.bootstrapcdn.com https://maps.googleapis.com https://cdn.tailwindcss.com https://ajax.googleapis.com https://kit.fontawesome.com https://cdn.datatables.net https://maxcdn.bootstrapcdn.com https://code.highcharts.com https://tako-static-assets-production.s3.amazonaws.com https://www.youtube.com https://fonts.googleapis.com https://fonts.gstatic.com https://pfst.cf2.poecdn.net https://puc.poecdn.net https://i.imgur.com https://wikimedia.org https://*.icons8.com https://*.giphy.com https://picsum.photos https://images.unsplash.com; connect-src 'self' http://127.0.0.1:5500 http://localhost:5500; frame-src 'self' https://www.youtube.com https://trytako.com; child-src 'self'; manifest-src 'self'; worker-src 'self';">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library Management System</title>
+<link rel="stylesheet" href="styles.css">
+
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">▤</div>
+      <div>
+        <h1>Library Desk</h1>
+        <p>Library Management System</p>
+      </div>
+    </div>
+    <div class="top-right"><div class="role-toggle" role="group" aria-label="Switch role"><button id="roleLibrarian" class="active" onclick="setRole('librarian')">Librarian</button><button id="roleMember" onclick="setRole('member')">Member</button></div><div class="top-date" id="todayLabel"></div><div class="api-status" id="apiStatus" data-state="checking"><span class="dot"></span><span>Connecting…</span></div></div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <div class="nav-label">Workspace</div>
+      <nav>
+        <button class="nav-button active" data-target="dashboard">▦ &nbsp; Dashboard</button>
+        <button class="nav-button" data-target="books">▤ &nbsp; Books</button>
+        <button class="nav-button" data-target="members">♙ &nbsp; Members</button>
+        <button class="nav-button" data-target="loans">⇄ &nbsp; Loans</button>
+        <button class="nav-button" data-target="holds">◷ &nbsp; Holds</button>
+        <button class="nav-button" data-target="reviews">★ &nbsp; Reviews</button>
+        <button class="nav-button" data-target="myloans">◉ &nbsp; My loans</button>
+        <button class="nav-button" data-target="reports">▥ &nbsp; Reports</button>
+      </nav>
+    </aside>
+
+    <main>
+      <section class="section active" id="dashboard">
+        <div class="page-head">
+          <div><h2>Dashboard</h2><p class="subtitle">A quick overview of your library.</p></div>
+          <div class="button-row no-print">
+            <button class="btn" onclick="openModal('loanModal')">＋ Check out a book</button>
+            <button class="btn primary" onclick="openModal('bookModal')">＋ Add a book</button>
+          </div>
+        </div>
+        <div class="cards" id="summaryCards"></div>
+        <div class="report-layout">
+          <div class="panel">
+            <div class="panel-head"><h3>Borrowing activity</h3><span class="subtext">Last 6 months</span></div>
+            <div class="chart-wrap"><canvas id="dashboardChart"></canvas></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>Inventory snapshot</h3></div>
+            <div id="inventorySnapshot"></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Recent loans</h3><button class="btn small no-print" onclick="showSection('loans')">View all</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Book</th><th>Member</th><th>Borrowed</th><th>Due date</th><th>Status</th></tr></thead><tbody id="recentLoans"></tbody></table></div>
+        </div>
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-head"><h3>Due soon & overdue</h3><button class="btn small no-print" onclick="showSection('loans')">View all</button></div>
+            <div class="table-wrap"><table><thead><tr><th>Book</th><th>Member</th><th>Due</th><th>Status</th><th>Fine</th></tr></thead><tbody id="dueSoonTable"></tbody></table></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>Top defaulters</h3></div>
+            <div id="defaulterList"></div>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-head"><h3>Popular categories</h3></div>
+            <div id="popularCategories"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>Recent activity</h3></div>
+            <div class="feed" id="activityFeed"></div>
+          </div>
+        </div>
+
+      </section>
+
+      <section class="section" id="books">
+        <div class="page-head">
+          <div><h2>Books</h2><p class="subtitle">Manage your library collection.</p></div>
+          <div class="button-row no-print"><span class="librarian-only"><button class="btn" onclick="openModal('importModal')">⇪ Import CSV</button><button class="btn" onclick="exportBooksCsv()">⇩ Export CSV</button><button class="btn primary" onclick="openModal('bookModal')">＋ Add a book</button></span></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Book inventory</h3><div class="inventory-filters"><input id="bookSearch" placeholder="Search title, author, category…" aria-label="Search books"><select id="bookCategoryFilter" aria-label="Filter books by category"><option value="">All categories</option></select><select id="bookAvailFilter" aria-label="Filter by availability"><option value="">All stock</option><option value="available">Available</option><option value="low">Low stock (&lt;2)</option><option value="out">Out of stock</option></select><div class="view-toggle"><button class="btn small active" id="viewTableBtn" onclick="setBookView('table')">Table</button><button class="btn small" id="viewGridBtn" onclick="setBookView('grid')">Grid</button></div></div></div>
+          <div id="categoryPills" class="category-pills" aria-label="Browse by category"></div>
+          <div class="table-wrap" id="booksTableWrap"><table><thead><tr><th class="sortable" data-sort="title">Title ↕</th><th class="sortable" data-sort="author">Author ↕</th><th class="sortable" data-sort="category">Category ↕</th><th class="sortable" data-sort="rating">Rating ↕</th><th>Shelf</th><th class="sortable" data-sort="copies">Copies ↕</th><th>Available</th><th class="no-print">Actions</th></tr></thead><tbody id="booksTable"></tbody></table></div>
+          <div class="book-grid" id="booksGrid" hidden></div>
+        </div>
+      </section>
+
+      <section class="section" id="members">
+        <div class="page-head">
+          <div><h2>Members</h2><p class="subtitle">Register readers and review their borrowing activity.</p></div>
+          <div class="button-row no-print"><button class="btn primary" onclick="openModal('memberModal')">＋ Add a member</button></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Member register</h3><input id="memberSearch" placeholder="Search name or email…" aria-label="Search members"></div>
+          <div class="table-wrap"><table><thead><tr><th>Member</th><th>Email</th><th>Books borrowed</th><th>Currently out</th><th>Fines due</th><th class="no-print">History</th><th class="no-print">Actions</th></tr></thead><tbody id="membersTable"></tbody></table></div>
+        </div>
+      </section>
+
+      <section class="section" id="loans">
+        <div class="page-head">
+          <div><h2>Loans</h2><p class="subtitle">Track checkouts, returns, and due dates.</p></div>
+          <div class="button-row no-print"><button class="btn primary" onclick="openModal('loanModal')">＋ Check out a book</button></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Loan register</h3>
+            <select id="loanStatusFilter" aria-label="Filter loans">
+              <option value="all">All loans</option><option value="active">Active</option><option value="duesoon">Due soon</option><option value="overdue">Overdue</option><option value="returned">Returned</option>
+            </select>
+          </div>
+          <div class="table-wrap"><table><thead><tr><th>Book</th><th>Member</th><th>Borrowed</th><th>Due date</th><th>Status</th><th>Fine</th><th>Renews</th><th class="no-print">Action</th></tr></thead><tbody id="loansTable"></tbody></table></div>
+        </div>
+      </section>
+      <section class="section" id="holds">
+        <div class="page-head">
+          <div><h2>Holds</h2><p class="subtitle">Waitlist for books with no available copies.</p></div>
+          <div class="button-row no-print"><button class="btn primary" onclick="openModal('holdModal')">＋ Place a hold</button></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Hold queue</h3></div>
+          <div class="table-wrap"><table><thead><tr><th>#</th><th>Book</th><th>Member</th><th>Placed</th><th>Status</th><th class="no-print">Action</th></tr></thead><tbody id="holdsTable"></tbody></table></div>
+        </div>
+      </section>
+
+      <section class="section" id="reviews">
+        <div class="page-head">
+          <div><h2>Reviews</h2><p class="subtitle">Ratings and comments from members.</p></div>
+          <div class="button-row no-print"><button class="btn primary" onclick="openModal('reviewModal')">＋ Add a review</button></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>All reviews</h3></div>
+          <div class="table-wrap"><table><thead><tr><th>Book</th><th>Member</th><th>Rating</th><th>Comment</th><th>Date</th><th class="no-print">Action</th></tr></thead><tbody id="reviewsTable"></tbody></table></div>
+        </div>
+      </section>
+
+      <section class="section" id="myloans">
+        <div class="page-head">
+          <div><h2>My loans</h2><p class="subtitle">Pick your name to see due dates and renew.</p></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Borrower portal</h3><select id="portalMember" aria-label="Choose member"></select></div>
+          <div id="portalSummary" class="cards"></div>
+          <div class="table-wrap"><table><thead><tr><th>Book</th><th>Borrowed</th><th>Due date</th><th>Status</th><th>Fine</th><th class="no-print">Action</th></tr></thead><tbody id="portalTable"></tbody></table></div>
+        </div>
+      </section>
+
+
+
+      <section class="section" id="reports">
+        <div class="page-head">
+          <div><h2>Reports</h2><p class="subtitle">Filter activity by date and export a report.</p></div>
+          <div class="button-row no-print">
+            <button class="btn" onclick="exportCsv()">⇩ Excel / CSV</button>
+            <button class="btn" onclick="window.print()">▣ Print / PDF</button>
+          </div>
+        </div>
+        <div class="panel no-print">
+          <div class="filters">
+            <div class="field"><label for="fromDate">From</label><input type="date" id="fromDate"></div>
+            <div class="field"><label for="toDate">To</label><input type="date" id="toDate"></div>
+            <button class="btn primary" onclick="renderReports()">Apply filter</button>
+            <button class="btn" onclick="resetDates()">Last 30 days</button>
+          </div>
+          <p class="notice">Excel export downloads a CSV file that can be opened in Excel. For PDF, choose “Save as PDF” in your browser’s print dialog.</p>
+        </div>
+        <div class="cards" id="reportCards"></div>
+        <div class="report-layout">
+          <div class="panel">
+            <div class="panel-head"><h3>Loans by month</h3></div>
+            <div class="chart-wrap"><canvas id="reportChart"></canvas></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>Popular books in range</h3></div>
+            <div id="popularBooks"></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Loan report</h3><span class="subtext" id="reportRangeLabel"></span></div>
+          <div class="table-wrap"><table><thead><tr><th>Book</th><th>Member</th><th>Borrowed</th><th>Due date</th><th>Returned</th><th>Status</th><th>Fine</th></tr></thead><tbody id="reportTable"></tbody></table></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="bookModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="bookModalTitle">
+    <div class="modal-head"><h3 id="bookModalTitle">Add a book</h3><button class="close" onclick="closeModal('bookModal')" aria-label="Close">×</button></div>
+    <form id="bookForm">
+      <div class="form-grid">
+        <div class="field full"><label for="bookTitle">Book title</label><input id="bookTitle" required=""></div>
+        <div class="field"><label for="bookAuthor">Author</label><input id="bookAuthor" required=""></div>
+        <div class="field"><label for="bookCategory">Category</label><select id="bookCategory" required=""><option value="">Select a category</option><option>Action</option><option>Adventure</option><option>Children's</option><option>Fantasy</option><option>Fiction</option><option>History</option><option>Horror</option><option>Manga</option><option>Memoir</option><option>Mystery</option><option>Personal Development</option><option>Romance</option><option>Sci-Fi</option></select></div>
+        <div class="field"><label for="bookCopies">Number of copies</label><input id="bookCopies" type="number" min="1" value="1" required=""></div>
+        <div class="field"><label for="bookShelf">Shelf / location</label><input id="bookShelf" placeholder="e.g. Aisle A-3" maxlength="40"></div>
+        <div class="field"><label for="bookIsbn">ISBN</label><input id="bookIsbn" maxlength="30"></div>
+        <div class="field full"><label for="bookCover">Cover image URL</label><input id="bookCover" placeholder="https://…" maxlength="500"></div>
+        <div class="field full"><label for="bookUrl">Reference link</label><input id="bookUrl" type="url" placeholder="https://…" maxlength="500"></div>
+        <div class="field full"><label for="bookDescription">Description</label><input id="bookDescription" maxlength="2000"></div>
+      </div>
+      <div class="modal-actions"><button type="button" class="btn" onclick="closeModal('bookModal')">Cancel</button><button class="btn primary" id="bookSubmitBtn">Add book</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="loanModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="loanModalTitle">
+    <div class="modal-head"><h3 id="loanModalTitle">Check out a book</h3><button class="close" onclick="closeModal('loanModal')" aria-label="Close">×</button></div>
+    <form id="loanForm">
+      <div class="form-grid">
+        <div class="field full"><label for="loanBook">Available book</label><select id="loanBook" required=""></select></div>
+        <div class="field full"><label for="loanMember">Member</label><select id="loanMember" required=""></select></div>
+        <div class="field"><label for="loanDays">Loan period (days)</label><input id="loanDays" type="number" min="1" value="14" required=""></div>
+      </div>
+      <div class="modal-actions"><button type="button" class="btn" onclick="closeModal('loanModal')">Cancel</button><button class="btn primary">Check out</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="memberModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="memberModalTitle">
+    <div class="modal-head"><h3 id="memberModalTitle">Add a member</h3><button class="close" onclick="closeModal('memberModal')" aria-label="Close">×</button></div>
+    <form id="memberForm">
+      <div class="form-grid">
+        <div class="field full"><label for="memberName">Full name</label><input id="memberName" required maxlength="100" autocomplete="name"></div>
+        <div class="field full"><label for="memberEmail">Email address</label><input id="memberEmail" type="email" maxlength="254" autocomplete="email"></div>
+      </div>
+      <div class="modal-actions"><button type="button" class="btn" onclick="closeModal('memberModal')">Cancel</button><button class="btn primary">Add member</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="memberHistoryModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="memberHistoryTitle">
+    <div class="modal-head"><h3 id="memberHistoryTitle">Borrowing history</h3><button class="close" onclick="closeModal('memberHistoryModal')" aria-label="Close">×</button></div>
+    <div class="table-wrap"><table><thead><tr><th>Book</th><th>Borrowed</th><th>Due date</th><th>Returned</th><th>Status</th><th>Fine</th></tr></thead><tbody id="memberHistoryTable"></tbody></table></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="bookHistoryModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="bookHistoryTitle">
+    <div class="modal-head"><h3 id="bookHistoryTitle">Book history</h3><button class="close" onclick="closeModal('bookHistoryModal')" aria-label="Close">×</button></div>
+    <div id="bookHistoryDetail"></div>
+    <div class="table-wrap"><table><thead><tr><th>Member</th><th>Borrowed</th><th>Due date</th><th>Returned</th><th>Status</th></tr></thead><tbody id="bookHistoryTable"></tbody></table></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="holdModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="holdModalTitle">
+    <div class="modal-head"><h3 id="holdModalTitle">Place a hold</h3><button class="close" onclick="closeModal('holdModal')" aria-label="Close">×</button></div>
+    <form id="holdForm">
+      <div class="form-grid">
+        <div class="field full"><label for="holdBook">Book</label><select id="holdBook" required=""></select></div>
+        <div class="field full"><label for="holdMember">Member</label><select id="holdMember" required=""></select></div>
+      </div>
+      <div class="modal-actions"><button type="button" class="btn" onclick="closeModal('holdModal')">Cancel</button><button class="btn primary">Place hold</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="reviewModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="reviewModalTitle">
+    <div class="modal-head"><h3 id="reviewModalTitle">Add a review</h3><button class="close" onclick="closeModal('reviewModal')" aria-label="Close">×</button></div>
+    <form id="reviewForm">
+      <div class="form-grid">
+        <div class="field full"><label for="reviewBook">Book</label><select id="reviewBook" required=""></select></div>
+        <div class="field full"><label for="reviewMember">Member</label><select id="reviewMember" required=""></select></div>
+        <div class="field"><label for="reviewStars">Rating (1–5)</label><select id="reviewStars" required=""><option value="5">★★★★★ (5)</option><option value="4">★★★★ (4)</option><option value="3">★★★ (3)</option><option value="2">★★ (2)</option><option value="1">★ (1)</option></select></div>
+        <div class="field full"><label for="reviewComment">Comment</label><input id="reviewComment" maxlength="1000" placeholder="What did you think?"></div>
+      </div>
+      <div class="modal-actions"><button type="button" class="btn" onclick="closeModal('reviewModal')">Cancel</button><button class="btn primary">Add review</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="importModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+    <div class="modal-head"><h3 id="importModalTitle">Bulk import books</h3><button class="close" onclick="closeModal('importModal')" aria-label="Close">×</button></div>
+    <p class="notice">Paste CSV rows: <code>title, author, category, copies, shelf, isbn</code> — one book per line. First line may be a header.</p>
+    <div class="field"><label for="importText">CSV data</label><textarea id="importText" rows="8" style="width:100%;font:inherit" placeholder="The Hobbit, J. R. R. Tolkien, Fantasy, 4, A-1, 978-0547928227"></textarea></div>
+    <div class="modal-actions"><button type="button" class="btn" onclick="closeModal('importModal')">Cancel</button><button class="btn primary" onclick="importBooksCsv()">Import</button></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body></html>

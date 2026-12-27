@@ -1,0 +1,9 @@
+API not reachable at http://127.0.0.1:8000/api/health — starting python backend/server.py ...
+127.0.0.1 - - [14/Oct/2026 21:39:30] "GET /api/health HTTP/1.1" 200 -
+127.0.0.1 - - [14/Oct/2026 21:39:30] "GET /api/state HTTP/1.1" 200 -
+127.0.0.1 - - [14/Oct/2026 21:39:30] "GET /api/health HTTP/1.1" 200 -
+127.0.0.1 - - [14/Oct/2026 21:39:55] "GET /api/health HTTP/1.1" 200 -
+127.0.0.1 - - [14/Oct/2026 21:39:55] "GET /api/health HTTP/1.1" 200 -
+127.0.0.1 - - [14/Oct/2026 21:39:55] "GET /api/state HTTP/1.1" 200 -
+127.0.0.1 - - [14/Oct/2026 21:39:55] "GET /api/state HTTP/1.1" 200 -
+127.0.0.1 - - [14/Oct/2026 21:39:58] "GET /api/state HTTP/1.1" 200 -
